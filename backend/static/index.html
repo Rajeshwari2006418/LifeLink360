@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeLink 360 - Live status</title>
+<style>
+:root{--red:#A50F1F;--red-soft:#FBEAEC;--ink:#1F1A1B;--muted:#6B6264;--line:#E6DEDF;--green:#2C7A4B;--amber:#B7791F}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--red);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:18px;margin:0}#conn{font-size:12px;padding:3px 10px;border-radius:99px;background:#fff;color:var(--red)}
+main{max-width:1000px;margin:0 auto;padding:18px;display:grid;gap:16px;grid-template-columns:1fr 1fr}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+section{border:1px solid var(--line);border-radius:10px;padding:14px}h2{font-size:14px;margin:0 0 10px;color:var(--red)}
+.mon{background:#140D0E;color:#f4eaea;border-radius:8px;padding:12px;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.mon b{display:block;font-size:22px}.mon small{color:#b9a9ab}.bad{color:#ff7a7a}.ok{color:#8be0a8}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;color:#fff}
+.Stable{background:var(--green)}.Elevated{background:var(--amber)}.Critical{background:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+button{background:var(--red);color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px}
+button.ghost{background:#fff;color:var(--red);border:1px solid var(--red)}
+button.chip{background:#fff;color:var(--ink);border:1px solid var(--line);padding:6px 10px;margin:0 6px 6px 0;font-size:13px}
+button.chip.on{border-color:var(--red);background:var(--red-soft)}
+.tag{font-size:11px;background:var(--red-soft);color:var(--red);padding:1px 6px;border-radius:4px;margin-left:4px}
+#events{max-height:230px;overflow:auto;font-size:12.5px}#events div{padding:4px 0;border-bottom:1px solid var(--line)}
+#events span{color:var(--muted);margin-right:6px;font-family:ui-monospace,monospace}.muted{color:var(--muted);font-size:13px}.full{grid-column:1/-1}
+</style></head><body>
+<header><h1>LifeLink 360 - Live status</h1><span id="conn">connecting...</span></header>
+<main>
+<section class="full"><h2>Ambulances</h2><div id="ambs" class="muted">No ambulance has sent data yet.</div></section>
+<section class="full"><h2>Patient vitals <span id="trip" class="muted"></span></h2><div id="vitals" class="muted">Waiting for the first reading from the ESP32...</div><p id="reasons" class="muted"></p></section>
+<section class="full"><h2>Hospital selection</h2><div id="sel" class="muted"></div>
+<table><thead><tr><th>Hospital</th><th>Specialties</th><th>ETA</th><th>Score</th><th></th></tr></thead><tbody id="rank"></tbody></table></section>
+<section class="full"><h2>Events</h2><div id="events"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let AMB="AMB001";
+function cell(l,isBad,v,u){return `<div><small>${l}</small><b class="${isBad?'bad':'ok'}">${v}</b><small>${u}</small></div>`}
+let LAST=null;
+function pick(id){AMB=id;if(LAST)render(LAST)}
+function chips(s){const ids=Object.keys(s.ambulances);if(!ids.length)return;
+  $("ambs").innerHTML=ids.map(id=>{const x=s.ambulances[id],l=x.severity?x.severity.label:"-";
+    return `<button class="chip ${id==AMB?'on':''}" onclick="pick('${id}')">${id} <span class="badge ${l}">${l}</span> ${x.condition||""}</button>`}).join("")}
+function render(s){
+  LAST=s;
+  const a=s.ambulances[AMB]||Object.values(s.ambulances)[0];
+  if(a)AMB=a.ambulance_id;chips(s);
+  if(!a||!a.latest){$("vitals").textContent="Waiting for the first reading from the ESP32...";return}
+  AMB=a.ambulance_id;const v=a.latest;$("trip").textContent=` ${a.ambulance_id} / ${a.trip_id}`;
+  $("vitals").innerHTML=`<div class="mon">${cell("Heart rate",v.hr>120||v.hr<50,Math.round(v.hr),"bpm")}${cell("SpO2",v.spo2<92,Math.round(v.spo2),"%")}${cell("BP",v.sys>160||v.sys<90||v.dia>110||v.dia<50,Math.round(v.sys)+"/"+Math.round(v.dia),"mmHg")}${cell("Temp",v.temp>38.6,v.temp.toFixed(1),"C")}<div><small>Severity</small><br><span class="badge ${a.severity.label}">${a.severity.label}</span><br><small>${a.condition}</small></div></div>`;
+  $("reasons").textContent=a.severity.reasons.join("; ")||"All vitals within normal limits.";
+  const sel=a.selection;
+  $("sel").innerHTML=`Recommended: <b>${sel.recommended_name||"-"}</b>`+(sel.confirmed_name?` | Driver confirmed: <b>${sel.confirmed_name}</b> | Hospital acknowledged: <b>${sel.acked?"yes":"not yet"}</b>`:"")+(sel.suggestion_name?` | <span class="tag">Better option: ${sel.suggestion_name}</span>`:"")+
+    (sel.confirmed&&!sel.acked?` <button class="ghost" onclick="act('ack')">Hospital: acknowledge</button>`:"");
+  $("rank").innerHTML=a.ranking.map(r=>`<tr><td>${r.name}${r.id==sel.recommended?'<span class="tag">recommended</span>':''}${r.id==sel.confirmed?'<span class="tag">confirmed</span>':''}</td><td>${r.specialties.join(", ")}${r.match?' <span class="tag">match</span>':''}</td><td>${r.eta_min==null?"-":r.eta_min+" min"}</td><td>${r.score}</td><td><button onclick="act('confirm','${r.id}')">Confirm</button></td></tr>`).join("");
+  $("events").innerHTML=s.events.filter(e=>e.ambulance_id==AMB||e.ambulance_id=="-").slice().reverse().map(e=>`<div><span>${new Date(e.ts).toLocaleTimeString()}</span>${e.text}</div>`).join("");
+}
+function act(kind,hid){fetch("/api/"+kind,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ambulance_id:AMB,hospital_id:hid})})}
+const es=new EventSource("/api/stream");
+es.onopen=()=>{$("conn").textContent="live"};es.onerror=()=>{$("conn").textContent="reconnecting..."};
+es.onmessage=e=>render(JSON.parse(e.data));
+</script></body></html>

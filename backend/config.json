@@ -1,0 +1,12 @@
+{
+  "_note": "Route and hospitals are SAMPLE placeholders near Perundurai. Replace with real coordinates and real hospital data (names, specialties, location) before any real use.",
+  "eta": { "road_factor": 1.3, "avg_speed_kmh": 40 },
+  "selection": { "specialty_bonus": 30, "switch_margin": 5, "min_hold_ms": 10000 },
+  "route": [[11.2740, 77.5790], [11.2800, 77.5900], [11.2850, 77.6010]],
+  "hospitals": [
+    { "id": "H1", "name": "Sample General Hospital",        "specialties": ["General", "Trauma"],       "lat": 11.2790, "lng": 77.5850, "accepting": true },
+    { "id": "H2", "name": "Sample Cardiac Centre",          "specialties": ["Cardiac"],                 "lat": 11.2835, "lng": 77.5960, "accepting": true },
+    { "id": "H3", "name": "Sample Chest & Respiratory Care","specialties": ["Respiratory", "General"],  "lat": 11.2860, "lng": 77.6040, "accepting": true },
+    { "id": "H4", "name": "Sample Community Hospital",      "specialties": ["General"],                 "lat": 11.2720, "lng": 77.5760, "accepting": true }
+  ]
+}
