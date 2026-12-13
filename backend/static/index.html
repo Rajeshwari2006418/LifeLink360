@@ -15,6 +15,8 @@ section{border:1px solid var(--line);border-radius:10px;padding:14px}h2{font-siz
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
 button{background:var(--red);color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px}
 button.ghost{background:#fff;color:var(--red);border:1px solid var(--red)}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:#bbb}
+.dot.normal{background:var(--green)}.dot.amber{background:#E0A526}.dot.all_red{background:var(--red)}.dot.ambulance_green{background:#1BAA5B;box-shadow:0 0 0 3px #CDEBD9}.dot.recovering{background:#E0A526;box-shadow:0 0 0 3px #F6E6BC}
 button.chip{background:#fff;color:var(--ink);border:1px solid var(--line);padding:6px 10px;margin:0 6px 6px 0;font-size:13px}
 button.chip.on{border-color:var(--red);background:var(--red-soft)}
 .tag{font-size:11px;background:var(--red-soft);color:var(--red);padding:1px 6px;border-radius:4px;margin-left:4px}
@@ -27,18 +29,27 @@ button.chip.on{border-color:var(--red);background:var(--red-soft)}
 <section class="full"><h2>Patient vitals <span id="trip" class="muted"></span></h2><div id="vitals" class="muted">Waiting for the first reading from the ESP32...</div><p id="reasons" class="muted"></p></section>
 <section class="full"><h2>Hospital selection</h2><div id="sel" class="muted"></div>
 <table><thead><tr><th>Hospital</th><th>Specialties</th><th>ETA</th><th>Score</th><th></th></tr></thead><tbody id="rank"></tbody></table></section>
+<section class="full"><h2>Traffic junctions</h2>
+<table><thead><tr><th>Junction</th><th>Stage</th><th>Signal</th><th>Ambulances</th><th>Recovery</th></tr></thead><tbody id="jun"><tr><td colspan="5" class="muted">No junctions configured.</td></tr></tbody></table></section>
 <section class="full"><h2>Events</h2><div id="events"></div></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);let AMB="AMB001";
 function cell(l,isBad,v,u){return `<div><small>${l}</small><b class="${isBad?'bad':'ok'}">${v}</b><small>${u}</small></div>`}
+const STAGE={NORMAL:"Normal",ADVANCE:"Advance notice",PREEMPT:"Preemption (clearing)",PRIORITY_GREEN:"Priority green",RETURNING:"Returning to normal"};
+const SIGNAL={normal:"Normal cycle",amber:"Amber (stopping cross traffic)",all_red:"All red (clearance)",ambulance_green:"Green for ambulance",recovering:"Recovering timing"};
+function junctions(s){const js=s.junctions||[];if(!js.length)return;
+  $("jun").innerHTML=js.map(j=>{
+    const q=j.queue.map(x=>`${x.ambulance_id} ${x.distance_m} m${x.passed?" (passed)":""}`).join(", ")||"-";
+    const rec=j.state=="RETURNING"?`${j.offset_s} s out of sync, ${j.cycles_left} cycle(s) left`:"-";
+    return `<tr><td>${j.name}</td><td>${STAGE[j.state]||j.state}</td><td><span class="dot ${j.signal=="amber"?"amber":j.signal}"></span>${SIGNAL[j.signal]||j.signal}</td><td>${q}${j.serving&&j.queue.length>1?` <span class="tag">serving ${j.serving}</span>`:""}</td><td>${rec}</td></tr>`}).join("")}
 let LAST=null;
 function pick(id){AMB=id;if(LAST)render(LAST)}
 function chips(s){const ids=Object.keys(s.ambulances);if(!ids.length)return;
   $("ambs").innerHTML=ids.map(id=>{const x=s.ambulances[id],l=x.severity?x.severity.label:"-";
     return `<button class="chip ${id==AMB?'on':''}" onclick="pick('${id}')">${id} <span class="badge ${l}">${l}</span> ${x.condition||""}</button>`}).join("")}
 function render(s){
-  LAST=s;
+  LAST=s;junctions(s);
   const a=s.ambulances[AMB]||Object.values(s.ambulances)[0];
   if(a)AMB=a.ambulance_id;chips(s);
   if(!a||!a.latest){$("vitals").textContent="Waiting for the first reading from the ESP32...";return}

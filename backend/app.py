@@ -14,6 +14,7 @@ import time
 
 from flask import Flask, Response, jsonify, request, send_from_directory
 
+from junctions import JunctionManager
 from rules import condition, rank_hospitals, severity, validate_reading
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -90,6 +91,14 @@ def hname(hid):
     return next((h["name"] for h in HOSPITALS if h["id"] == hid), None)
 
 
+def _junction_event(text, amb_id=None):
+    trip = STATE.get(amb_id, {}).get("trip_id") if amb_id else None
+    add_event(amb_id or "-", trip, text)
+
+
+JM = JunctionManager(CFG.get("junctions", []), CFG.get("traffic", {}), _junction_event)
+
+
 def update_selection(a, ranking, t_ms):
     """Pick a hospital. Switch only when another one wins by a clear margin and the
     current choice has been held for a minimum time, so the choice does not flip back and forth."""
@@ -129,7 +138,8 @@ def public(a):
 def full_state():
     with lock:
         return {"ambulances": {k: public(v) for k, v in STATE.items()}, "hospitals": HOSPITALS,
-                "route": CFG["route"], "events": EVENTS[-40:], "server_ts": now_ms()}
+                "route": CFG["route"], "junctions": JM.snapshot(), "events": EVENTS[-40:],
+                "server_ts": now_ms()}
 
 
 def broadcast():
@@ -181,6 +191,7 @@ def patient_data():
                      ranking=[], buffered_count=0,
                      selection={"recommended": None, "confirmed": None, "acked": False, "suggestion": None, "since": 0})
             add_event(a["ambulance_id"], c["trip_id"], f"Trip started: {c['trip_id']}")
+            JM.forget(a["ambulance_id"], t)
 
         if not store_reading(c, sev, cond, t):
             return jsonify(stored=False, duplicate=True), 200
@@ -197,6 +208,9 @@ def patient_data():
             a["latest"] = {**v, "lat": c["lat"], "lng": c["lng"], "ts": c["ts_ms"], "speed_kmh": c["speed_kmh"]}
             a["latest_ts"] = c["ts_ms"]
             a["severity"], a["condition"] = sev, cond
+            if pos:
+                spd = c["speed_kmh"] if isinstance(c["speed_kmh"], (int, float)) else None
+                JM.update(c["ambulance_id"], pos[0], pos[1], t, spd)
             a["ranking"] = rank_hospitals(cond, pos, HOSPITALS, CFG)
             update_selection(a, a["ranking"], t)
 
@@ -209,6 +223,12 @@ def patient_data():
 @app.get("/api/state")
 def state():
     return jsonify(full_state())
+
+
+@app.get("/api/junctions")
+def junctions():
+    with lock:
+        return jsonify(JM.snapshot())
 
 
 @app.get("/api/stream")
@@ -291,5 +311,16 @@ def trip_readings(trip_id):
 
 init_db()
 
+def _ticker():
+    """Once a second: advance junction timers (amber -> all-red -> green, recovery, GPS timeouts)."""
+    while True:
+        time.sleep(1)
+        with lock:
+            changed = JM.tick(now_ms())
+        if changed:
+            broadcast()
+
+
 if __name__ == "__main__":
+    threading.Thread(target=_ticker, daemon=True).start()
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), threaded=True)

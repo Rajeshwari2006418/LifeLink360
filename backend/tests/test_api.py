@@ -246,3 +246,32 @@ def test_confirm_and_ack_apply_to_the_right_ambulance(mod):
     amb = c.get("/api/state").get_json()["ambulances"]
     assert amb["AMB002"]["selection"]["confirmed"] == "H3" and amb["AMB002"]["selection"]["acked"] is True
     assert amb["AMB001"]["selection"]["confirmed"] is None and amb["AMB001"]["selection"]["acked"] is False
+
+
+# ---------------------------------------------------------------- added: traffic junctions through the API
+def test_junction_follows_the_ambulance_through_the_stages(mod):
+    c = mod.app.test_client()
+    j = mod.CFG["junctions"][0]
+
+    def at(x):                                       # x metres north of the junction
+        return {"lat": j["lat"] + x / 111195.0, "lng": j["lng"]}
+
+    def jstate():
+        return next(x for x in c.get("/api/state").get_json()["junctions"] if x["id"] == j["id"])
+
+    post(c, reading(seq=1, trip="TJ", **at(450)));  assert jstate()["state"] == "ADVANCE"
+    post(c, reading(seq=2, trip="TJ", **at(150)));  assert (jstate()["state"], jstate()["signal"]) == ("PREEMPT", "amber")
+    post(c, reading(seq=3, trip="TJ", **at(10)))
+    post(c, reading(seq=4, trip="TJ", **at(-60)));  assert jstate()["state"] == "RETURNING"
+    texts = [e["text"] for e in c.get("/api/state").get_json()["events"]]
+    assert any("preemption call" in t for t in texts) and any("has passed" in t for t in texts)
+    assert c.get("/api/junctions").status_code == 200
+
+
+def test_new_trip_releases_the_junction(mod):
+    c = mod.app.test_client()
+    j = mod.CFG["junctions"][0]
+    post(c, reading(seq=1, trip="TN1", lat=j["lat"] + 150 / 111195.0, lng=j["lng"]))
+    assert mod.JM.snapshot()[0]["state"] == "PREEMPT"
+    post(c, reading(seq=1, trip="TN2"))               # same ambulance starts a new trip far away
+    assert mod.JM.snapshot()[0]["state"] == "RETURNING"

@@ -1,12 +1,102 @@
 {
-  "_note": "Route and hospitals are SAMPLE placeholders near Perundurai. Replace with real coordinates and real hospital data (names, specialties, location) before any real use.",
-  "eta": { "road_factor": 1.3, "avg_speed_kmh": 40 },
-  "selection": { "specialty_bonus": 30, "switch_margin": 5, "min_hold_ms": 10000 },
-  "route": [[11.2740, 77.5790], [11.2800, 77.5900], [11.2850, 77.6010]],
+  "_note": "Route, hospitals and junctions are SAMPLE placeholders near Perundurai. Replace with real coordinates and real data before any real use.",
+  "eta": {
+    "road_factor": 1.3,
+    "avg_speed_kmh": 40
+  },
+  "selection": {
+    "specialty_bonus": 30,
+    "switch_margin": 5,
+    "min_hold_ms": 10000
+  },
+  "route": [
+    [
+      11.274,
+      77.579
+    ],
+    [
+      11.28,
+      77.59
+    ],
+    [
+      11.285,
+      77.601
+    ]
+  ],
   "hospitals": [
-    { "id": "H1", "name": "Sample General Hospital",        "specialties": ["General", "Trauma"],       "lat": 11.2790, "lng": 77.5850, "accepting": true },
-    { "id": "H2", "name": "Sample Cardiac Centre",          "specialties": ["Cardiac"],                 "lat": 11.2835, "lng": 77.5960, "accepting": true },
-    { "id": "H3", "name": "Sample Chest & Respiratory Care","specialties": ["Respiratory", "General"],  "lat": 11.2860, "lng": 77.6040, "accepting": true },
-    { "id": "H4", "name": "Sample Community Hospital",      "specialties": ["General"],                 "lat": 11.2720, "lng": 77.5760, "accepting": true }
-  ]
+    {
+      "id": "H1",
+      "name": "Sample General Hospital",
+      "specialties": [
+        "General",
+        "Trauma"
+      ],
+      "lat": 11.279,
+      "lng": 77.585,
+      "accepting": true
+    },
+    {
+      "id": "H2",
+      "name": "Sample Cardiac Centre",
+      "specialties": [
+        "Cardiac"
+      ],
+      "lat": 11.2835,
+      "lng": 77.596,
+      "accepting": true
+    },
+    {
+      "id": "H3",
+      "name": "Sample Chest & Respiratory Care",
+      "specialties": [
+        "Respiratory",
+        "General"
+      ],
+      "lat": 11.286,
+      "lng": 77.604,
+      "accepting": true
+    },
+    {
+      "id": "H4",
+      "name": "Sample Community Hospital",
+      "specialties": [
+        "General"
+      ],
+      "lat": 11.272,
+      "lng": 77.576,
+      "accepting": true
+    }
+  ],
+  "junctions": [
+    {
+      "id": "J1",
+      "name": "Junction 1",
+      "lat": 11.276623,
+      "lng": 77.583808
+    },
+    {
+      "id": "J2",
+      "name": "Junction 2",
+      "lat": 11.279683,
+      "lng": 77.589418
+    },
+    {
+      "id": "J3",
+      "name": "Junction 3",
+      "lat": 11.282373,
+      "lng": 77.59522
+    }
+  ],
+  "traffic": {
+    "advance_m": 500,
+    "preempt_m": 200,
+    "exit_m": 40,
+    "amber_s": 3,
+    "all_red_s": 2,
+    "gps_timeout_s": 10,
+    "max_hold_s": 60,
+    "cycle_s": 10,
+    "max_adjust_pct": 0.3,
+    "default_speed_kmh": 40
+  }
 }

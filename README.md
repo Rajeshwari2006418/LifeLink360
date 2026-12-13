@@ -60,12 +60,35 @@ Two things to know while testing:
 - Hospital score = (specialty matches ? 30 : 0) - ETA minutes. The choice changes only if another hospital wins by 5 points and the current one has been held for 10 s. After the driver confirms a hospital, a better option is only shown as a suggestion.
 - Tune these in `rules.py` and `config.json`.
 
+## 4b. Traffic junctions (virtual)
+
+Three sample junctions sit on the route (`junctions` in `config.json`, timings in `traffic`). Every GPS reading moves them through these stages:
+
+| Stage | Trigger | Signal |
+|---|---|---|
+| Normal | no ambulance within 500 m | normal cycle |
+| Advance notice | ambulance within 500 m | unchanged |
+| Preemption | ambulance within 200 m | amber 3 s, then all-red 2 s |
+| Priority green | clearance finished | green for the ambulance, held until every ambulance has passed |
+| Returning | last ambulance 40 m past its closest point | cycle is pulled back at most 3 s per 10 s cycle |
+| Normal | out-of-sync time reaches 0 | normal cycle |
+
+Safety rules: an ambulance that stops sending GPS is released after 10 s, a junction never holds priority longer than 60 s, and with two ambulances the junction serves the one arriving first and recovers only after the last has passed. The same logic (`junctions.py`) is what the ESP32 junction node will run later.
+
+Try it with two ambulances 3 s apart (two terminals; at 40 m/s the route takes about 70 s):
+```
+python tools/sim_client.py --scenario normal --ambulance AMB001 --speed-mps 40 --seconds 80
+python tools/sim_client.py --scenario critical --ambulance AMB002 --speed-mps 40 --seconds 77
+```
+The Wokwi ESP32 follows the same route at about 40 km/h (about 4 minutes), so it triggers the same stages.
+
 ## 5. API
 
 | Method and path | Purpose |
 |---|---|
 | POST /api/patient-data | ESP32 sends a reading. Returns severity, condition, recommended hospital |
 | GET /api/state | Current state for all ambulances, hospitals, route, recent events |
+| GET /api/junctions | State of every traffic junction (stage, signal, queue of ambulances, recovery) |
 | GET /api/stream | Live updates (Server-Sent Events) for the website |
 | POST /api/confirm | Driver confirms a hospital: `{"ambulance_id","hospital_id"}` |
 | POST /api/ack | Hospital acknowledges the incoming patient |
